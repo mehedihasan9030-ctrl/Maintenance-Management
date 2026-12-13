@@ -26,6 +26,36 @@ async function excelReport(){
  for(const col of [12,13])ws.getColumn(col).numFmt='#,##0.00';
  ws.pageSetup={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0};
  }
+  // A compact, printable day-by-day work log, with each activity on its own row.
+  const daily=rows.filter(r=>r.category==='Daily Work');
+  if(daily.length){
+   const byDay=new Map();
+   for(const r of daily){if(!byDay.has(r.date))byDay.set(r.date,[]);byDay.get(r.date).push(r)}
+   for(const [day,activities] of [...byDay].sort((a,b)=>b[0].localeCompare(a[0]))){
+    const ws=wb.addWorksheet(('Day '+day).slice(0,31));
+    ws.columns=[{width:13},{width:15},{width:15},{width:13},{width:25},{width:44},{width:35},{width:18},{width:16}];
+    for(let i=1;i<=3;i++)ws.mergeCells(i,1,i,9);
+    ws.getCell('A1').value='SML Packaging Solutions Bangladesh Limited';
+    ws.getCell('A2').value='DAILY MAINTENANCE WORK REPORT | '+day;
+    ws.getCell('A3').value='Prepared by: Md. Mehedi Hasan | Maintenance';
+    for(let i=1;i<=3;i++){let c=ws.getCell(i,1);c.font={bold:true,color:{argb:'FFFFFFFF'},size:i===1?14:11};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF12365B'}};ws.getRow(i).height=23;}
+    const sh=shifts[day]||{};
+    ws.mergeCells('A4:I4');ws.getCell('A4').value='Office IN: '+(sh.in||'—')+'   |   Office OUT: '+(sh.out||'—')+'   |   Activities: '+activities.length;
+    ws.getRow(6).values=['Date','Start','End','Active time','Machine','Work details','Action / Remarks','Responsible','Status'];
+    ws.getRow(6).eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF217346'}};c.alignment={wrapText:true,vertical:'middle'}});ws.getRow(6).height=28;
+    let totalMinutes=0;
+    for(const r of activities.sort((a,b)=>String(a.startTime||'').localeCompare(String(b.startTime||'')))){
+      const mins=duration(r);totalMinutes+=mins;
+      const row=ws.addRow([r.date,r.startTime||'',r.endTime||'',fmt(mins),r.machine||'',r.problem||'',r.action||'',r.person||'',r.status||'']);
+      row.height=Math.min(90,Math.max(35,15*Math.ceil(Math.max(String(r.problem||'').length/40,String(r.action||'').length/35,2))));
+      row.eachCell({includeEmpty:true},c=>{c.alignment={wrapText:true,vertical:'top'};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:row.number%2?'FFF0F5FA':'FFFFFFFF'}};c.border={bottom:{style:'thin',color:{argb:'FFD5DEE8'}}}});
+    }
+    const end=ws.addRow(['TOTAL','','',fmt(totalMinutes),'',activities.length+' work records']);end.font={bold:true};end.height=28;
+    ws.mergeCells(end.number,6,end.number,9);
+    ws.pageSetup={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:1};
+    ws.printOptions={horizontalCentered:true};ws.pageMargins={left:0.2,right:0.2,top:0.35,bottom:0.35,header:0.1,footer:0.1};
+   }
+  }
  sheet(category==='All'?'Overall Report':category,rows);
  if(category==='All')for(const c of cats)sheet(c,rows.filter(r=>r.category===c));
  return new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
