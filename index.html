@@ -1,0 +1,166 @@
+ 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintenance Management</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f7;font-family:Arial;color:#183047}
+header{background:#12365b;color:white;padding:22px;text-align:center}
+main{max-width:850px;margin:auto;padding:15px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat,section{background:white;padding:15px;border-radius:12px;margin-bottom:15px}
+.stat{text-align:center}
+.stat b{display:block;font-size:26px;color:#1466ad}
+input,select,textarea,button{width:100%;padding:12px;margin:6px 0;border:1px solid #ccd5df;border-radius:7px;font-size:16px}
+button{background:#1466ad;color:white;border:0;font-weight:bold}
+label{font-size:13px;font-weight:bold}
+.record{border-left:4px solid #1466ad;background:#f5f8fc;padding:12px;margin:10px 0;border-radius:8px;overflow-wrap:anywhere}
+.delete{background:#b83232}
+h2{font-size:19px}
+small{color:#607080}
+</style>
+</head>
+<body>
+<header>
+<h2>MAINTENANCE MANAGEMENT</h2>
+Personal Work Dashboard
+</header>
+<main>
+<div class="stats">
+<div class="stat">Total<b id="total">0</b></div>
+<div class="stat">Pending<b id="pending">0</b></div>
+<div class="stat">Completed<b id="completed">0</b></div>
+</div>
+<section>
+<h2>Add Work Record</h2>
+<form id="work">
+<label>Date</label>
+<input type="date" id="date" required>
+<label>Work Category</label>
+<select id="category">
+<option>Daily Work Plan</option>
+<option>Daily Work</option>
+<option>Breakdown Maintenance</option>
+<option>Preventive Maintenance</option>
+<option>Periodic Maintenance</option>
+<option>TPM</option>
+<option>Spare Parts Analysis</option>
+<option>Quotation Collection</option>
+<option>Quotation Approval</option>
+<option>Parts Order</option>
+<option>Parts Status</option>
+<option>Cost Analysis</option>
+<option>Cost Saving</option>
+<option>Others</option>
+</select>
+<label>Machine Name</label>
+<input id="machine" placeholder="Machine name" required>
+<label>Problem / Work Details</label>
+<textarea id="problem" required></textarea>
+<label>Action / Remarks</label>
+<textarea id="action"></textarea>
+<label>Responsible Person</label>
+<input id="person">
+<label>Target Date</label>
+<input type="date" id="target">
+<label>Cost (BDT)</label>
+<input type="number" min="0" id="cost">
+<label>Cost Saving (BDT)</label>
+<input type="number" min="0" id="saving">
+<label>Status</label>
+<select id="status">
+<option>Pending</option>
+<option>In Progress</option>
+<option>Completed</option>
+<option>On Hold</option>
+</select>
+<button type="submit">Save Record</button>
+</form>
+</section>
+<section>
+<h2>Work History</h2>
+<input id="search" placeholder="Search records">
+<button onclick="exportData()">Export CSV Report</button>
+<div id="records"></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fields=['date','category','machine','problem','action','person','target','cost','saving','status'];
+let data=JSON.parse(localStorage.getItem('maintenanceRecords')||'[]');
+function today(){
+$('date').value=new Date().toLocaleDateString('en-CA');
+}
+today();
+function save(){
+localStorage.setItem('maintenanceRecords',JSON.stringify(data));
+render();
+}
+$('work').onsubmit=e=>{
+e.preventDefault();
+let r={id:Date.now()};
+fields.forEach(k=>r[k]=$(k).value);
+data.unshift(r);
+save();
+e.target.reset();
+today();
+};
+function render(){
+$('total').textContent=data.length;
+$('pending').textContent=data.filter(r=>r.status!=='Completed').length;
+$('completed').textContent=data.filter(r=>r.status==='Completed').length;
+$('records').replaceChildren();
+let q=$('search').value.toLowerCase();
+data.filter(r=>JSON.stringify(r).toLowerCase().includes(q)).forEach(r=>{
+let box=document.createElement('div');
+box.className='record';
+let heading=document.createElement('b');
+heading.textContent=r.machine+' - '+r.category;
+box.append(heading);
+fields.filter(k=>!['machine','category','status'].includes(k)).forEach(k=>{
+let p=document.createElement('p');
+p.textContent=k.toUpperCase()+': '+(r[k]||'-');
+box.append(p);
+});
+let select=document.createElement('select');
+['Pending','In Progress','Completed','On Hold'].forEach(s=>{
+let o=document.createElement('option');
+o.value=s;o.textContent=s;
+select.append(o);
+});
+select.value=r.status;
+select.onchange=()=>{r.status=select.value;save()};
+box.append(select);
+let del=document.createElement('button');
+del.textContent='Delete Record';
+del.className='delete';
+del.onclick=()=>{
+if(confirm('Delete this record?')){
+data=data.filter(x=>x.id!==r.id);
+save();
+}
+};
+box.append(del);
+$('records').append(box);
+});
+}
+$('search').oninput=render;
+function exportData(){
+const quote=v=>{
+let s=String(v??'');
+if(/^[=+\-@\t\r]/.test(s))s="'"+s;
+return '"'+s.replace(/"/g,'""')+'"';
+};
+let csv=[fields.join(','),...data.map(r=>fields.map(k=>quote(r[k])).join(','))].join('\r\n');
+let a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+a.download='Maintenance-Report.csv';
+a.click();
+}
+render();
+</script>
+</body>
+</html>
